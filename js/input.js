@@ -1,4 +1,4 @@
-// Input handling for keyboard and touch controls
+// Input handling for keyboard, mouse, and touch controls
 export class InputHandler {
     constructor(canvas) {
         this.canvas = canvas;
@@ -9,6 +9,11 @@ export class InputHandler {
         this.touchY = 0;
         this.firePressed = false;
         this.startPressed = false;
+        this.confirmPressed = false;
+        this.menuPrevPressed = false;
+        this.menuNextPressed = false;
+        this.numberSelection = null;
+        this.tapQueue = [];
         this.joystickKnob = null;
 
         this.setupKeyboard();
@@ -17,12 +22,30 @@ export class InputHandler {
 
     setupKeyboard() {
         document.addEventListener('keydown', (e) => {
-            if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS', 'Space', 'Enter'].includes(e.code)) {
+            if (
+                ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'Enter']
+                    .includes(e.code)
+            ) {
                 e.preventDefault();
             }
 
-            if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) {
-                this.startPressed = true;
+            if (!e.repeat) {
+                if (e.code === 'Space' || e.code === 'Enter') {
+                    this.startPressed = true;
+                    this.confirmPressed = true;
+                }
+
+                if (['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA'].includes(e.code)) {
+                    this.menuPrevPressed = true;
+                }
+
+                if (['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD'].includes(e.code)) {
+                    this.menuNextPressed = true;
+                }
+
+                if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+                    this.numberSelection = Number(e.code.slice(-1));
+                }
             }
 
             this.keys[e.code] = true;
@@ -48,7 +71,6 @@ export class InputHandler {
 
         if (joystickArea && joystickKnob) {
             const startJoystick = (clientY) => {
-                this.startPressed = true;
                 this.touchActive = true;
                 this.updateJoystick(clientY, joystickKnob, joystickArea);
             };
@@ -92,6 +114,7 @@ export class InputHandler {
             const pressFire = (e) => {
                 e.preventDefault();
                 this.startPressed = true;
+                this.confirmPressed = true;
                 this.firePressed = true;
                 fireButton.classList.add('touch-active');
             };
@@ -113,7 +136,6 @@ export class InputHandler {
 
     setupCanvasTouch() {
         const beginDrag = (clientY) => {
-            this.startPressed = true;
             this.dragActive = true;
             this.updateCanvasTouch(clientY);
         };
@@ -133,6 +155,7 @@ export class InputHandler {
         };
 
         this.canvas.addEventListener('pointerdown', (e) => {
+            this.queueTap(e.clientX, e.clientY);
             this.startPressed = true;
 
             if (e.pointerType === 'mouse') {
@@ -171,6 +194,8 @@ export class InputHandler {
             }
 
             e.preventDefault();
+            this.queueTap(e.touches[0].clientX, e.touches[0].clientY);
+            this.startPressed = true;
             beginDrag(e.touches[0].clientY);
         }, { passive: false });
 
@@ -191,6 +216,23 @@ export class InputHandler {
             e.preventDefault();
             endDrag();
         }, { passive: false });
+    }
+
+    queueTap(clientX, clientY) {
+        if (!this.canvas) return;
+
+        const rect = this.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const logicalWidth = this.canvas.logicalWidth || this.canvas.width;
+        const logicalHeight = this.canvas.logicalHeight || this.canvas.height;
+        const scaleX = logicalWidth / rect.width;
+        const scaleY = logicalHeight / rect.height;
+
+        this.tapQueue.push({
+            x: (clientX - rect.left) * scaleX,
+            y: (clientY - rect.top) * scaleY
+        });
     }
 
     updateCanvasTouch(clientY) {
@@ -240,16 +282,12 @@ export class InputHandler {
         return Math.max(-1, Math.min(1, axis));
     }
 
-    isUp() {
-        return this.getMoveAxis() < -0.2;
-    }
-
-    isDown() {
-        return this.getMoveAxis() > 0.2;
-    }
-
     isFire() {
         return Boolean(this.keys['Space'] || this.firePressed);
+    }
+
+    isPause() {
+        return Boolean(this.keys['Escape'] || this.keys['KeyP']);
     }
 
     consumeStartPress() {
@@ -258,13 +296,46 @@ export class InputHandler {
         return wasPressed;
     }
 
-    isPause() {
-        return Boolean(this.keys['Escape'] || this.keys['KeyP']);
+    consumeConfirm() {
+        const wasPressed = this.confirmPressed;
+        this.confirmPressed = false;
+        return wasPressed;
+    }
+
+    consumeMenuPrev() {
+        const wasPressed = this.menuPrevPressed;
+        this.menuPrevPressed = false;
+        return wasPressed;
+    }
+
+    consumeMenuNext() {
+        const wasPressed = this.menuNextPressed;
+        this.menuNextPressed = false;
+        return wasPressed;
+    }
+
+    consumeNumberSelection() {
+        const selection = this.numberSelection;
+        this.numberSelection = null;
+        return selection;
+    }
+
+    consumeTap() {
+        return this.tapQueue.shift() || null;
     }
 
     resetPause() {
         this.keys['Escape'] = false;
         this.keys['KeyP'] = false;
+    }
+
+    clearTransient() {
+        this.startPressed = false;
+        this.confirmPressed = false;
+        this.menuPrevPressed = false;
+        this.menuNextPressed = false;
+        this.numberSelection = null;
+        this.tapQueue.length = 0;
     }
 
     resetAll() {
@@ -274,7 +345,7 @@ export class InputHandler {
         this.dragPointerId = null;
         this.touchY = 0;
         this.firePressed = false;
-        this.startPressed = false;
+        this.clearTransient();
         this.resetJoystick();
     }
 }

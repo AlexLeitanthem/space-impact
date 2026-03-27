@@ -1,10 +1,14 @@
-/* Game Boy palette */
 :root {
-    --gb-darkest: #0f380f;
-    --gb-dark: #306230;
-    --gb-light: #8bac0f;
-    --gb-lightest: #9bbc0f;
-    --gb-bg: #9bbc0f;
+    --bg-deep: #050814;
+    --bg-mid: #0c1831;
+    --bg-accent: #172b59;
+    --panel: rgba(10, 18, 36, 0.58);
+    --panel-border: rgba(126, 201, 255, 0.28);
+    --cyan: #68e1ff;
+    --blue: #4f8cff;
+    --pink: #ff5f9f;
+    --gold: #ffd166;
+    --text: #eef6ff;
 }
 
 * {
@@ -13,47 +17,55 @@
     box-sizing: border-box;
 }
 
+html,
 body {
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
     background:
-        radial-gradient(circle at top, #233640 0%, #101920 45%, #070b0d 100%);
-    font-family: "Courier New", monospace;
+        radial-gradient(circle at 20% 20%, rgba(73, 124, 255, 0.18), transparent 26%),
+        radial-gradient(circle at 80% 10%, rgba(255, 80, 160, 0.15), transparent 24%),
+        linear-gradient(180deg, var(--bg-accent) 0%, var(--bg-mid) 42%, var(--bg-deep) 100%);
+    font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+    color: var(--text);
+    overscroll-behavior: none;
+    touch-action: manipulation;
+}
+
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+}
+
+body::before {
+    background:
+        radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, 0.36) 100%);
+}
+
+body::after {
+    opacity: 0.18;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 90px 90px;
 }
 
 #game-container {
-    position: relative;
-    background-color: var(--gb-bg);
-    border: 8px solid var(--gb-darkest);
-    border-radius: 8px;
-    box-shadow:
-        0 0 0 4px var(--gb-dark),
-        0 0 30px rgba(0, 0, 0, 0.5),
-        inset 0 0 20px rgba(0, 0, 0, 0.1);
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
 }
 
 #gameCanvas {
-    display: block;
-    image-rendering: pixelated;
-    image-rendering: crisp-edges;
-    touch-action: none;
-}
-
-#game-container::after {
-    content: '';
     position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(
-        0deg,
-        rgba(0, 0, 0, 0.03),
-        rgba(0, 0, 0, 0.03) 1px,
-        transparent 1px,
-        transparent 2px
-    );
-    pointer-events: none;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
 }
 
 #mobile-controls {
@@ -61,22 +73,37 @@ body {
     left: 0;
     right: 0;
     bottom: 0;
-    z-index: 1000;
+    z-index: 5;
     display: none;
     justify-content: space-between;
-    align-items: center;
-    height: 150px;
-    padding: 20px;
-    background: rgba(0, 0, 0, 0.8);
+    align-items: flex-end;
+    gap: 16px;
+    padding:
+        max(14px, env(safe-area-inset-top))
+        max(18px, env(safe-area-inset-right))
+        calc(max(18px, env(safe-area-inset-bottom)) + 8px)
+        max(18px, env(safe-area-inset-left));
+    pointer-events: none;
+}
+
+#joystick-area,
+#fire-button {
+    pointer-events: auto;
 }
 
 #joystick-area {
     position: relative;
-    width: 100px;
-    height: 100px;
-    border: 3px solid rgba(255, 255, 255, 0.3);
+    width: 128px;
+    height: 128px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background:
+        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04) 52%, rgba(0, 0, 0, 0.28) 100%);
+    box-shadow:
+        inset 0 12px 24px rgba(255, 255, 255, 0.08),
+        inset 0 -18px 28px rgba(0, 0, 0, 0.32),
+        0 14px 34px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(12px);
     touch-action: none;
 }
 
@@ -84,68 +111,98 @@ body {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 40px;
-    height: 40px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    background: var(--gb-light);
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    background:
+        radial-gradient(circle at 35% 30%, #e7fbff, #68e1ff 48%, #256ecf 100%);
+    box-shadow:
+        0 0 26px rgba(104, 225, 255, 0.45),
+        inset 0 6px 10px rgba(255, 255, 255, 0.2);
 }
 
 #fire-button {
-    width: 80px;
-    height: 80px;
-    border: 4px solid var(--gb-darkest);
+    width: 92px;
+    height: 92px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 50%;
-    background: var(--gb-dark);
-    color: var(--gb-lightest);
-    font-family: "Courier New", monospace;
+    background:
+        radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.3), rgba(255, 95, 159, 0.95) 46%, rgba(128, 22, 84, 0.95) 100%);
+    color: white;
+    letter-spacing: 0.22em;
+    font-family: inherit;
     font-size: 14px;
-    font-weight: bold;
+    font-weight: 800;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
     touch-action: manipulation;
+    box-shadow:
+        0 0 30px rgba(255, 95, 159, 0.38),
+        inset 0 10px 18px rgba(255, 255, 255, 0.18),
+        0 16px 30px rgba(0, 0, 0, 0.26);
 }
 
 #fire-button:active {
-    background: var(--gb-darkest);
-    transform: scale(0.95);
+    transform: scale(0.96);
 }
 
 .touch-active {
-    opacity: 0.7;
+    filter: brightness(0.84);
 }
 
-@media (max-width: 768px) {
+@media (hover: none), (pointer: coarse), (max-width: 900px) {
     #mobile-controls {
         display: flex;
     }
 
-    #game-container {
-        border-width: 4px;
+    #gameCanvas {
+        cursor: default;
     }
 }
 
-@media (max-height: 600px) {
-    #mobile-controls {
-        height: 120px;
-        padding: 10px;
-    }
-
+@media (max-height: 740px) {
     #joystick-area {
-        width: 80px;
-        height: 80px;
+        width: 108px;
+        height: 108px;
     }
 
     #joystick-knob {
-        width: 30px;
-        height: 30px;
+        width: 40px;
+        height: 40px;
     }
 
     #fire-button {
-        width: 60px;
-        height: 60px;
+        width: 80px;
+        height: 80px;
         font-size: 12px;
+    }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    #mobile-controls {
+        padding:
+            max(10px, env(safe-area-inset-top))
+            max(16px, env(safe-area-inset-right))
+            calc(max(12px, env(safe-area-inset-bottom)) + 4px)
+            max(16px, env(safe-area-inset-left));
+    }
+
+    #joystick-area {
+        width: 92px;
+        height: 92px;
+    }
+
+    #joystick-knob {
+        width: 36px;
+        height: 36px;
+    }
+
+    #fire-button {
+        width: 72px;
+        height: 72px;
+        font-size: 11px;
+        letter-spacing: 0.16em;
     }
 }

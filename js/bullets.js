@@ -1,6 +1,8 @@
+import { getScaledSprite } from './asset-utils.js';
+
 // Bullet system for player and enemy projectiles
 export class Bullet {
-    constructor(x, y, speedX, speedY, isEnemy = false, damage = 1, size = 4) {
+    constructor(x, y, speedX, speedY, isEnemy = false, damage = 1, size = 6) {
         this.x = x;
         this.y = y;
         this.speedX = speedX;
@@ -12,83 +14,104 @@ export class Bullet {
         this.trail = [];
     }
 
-    update() {
+    update(bounds = null) {
         this.trail.push({ x: this.x, y: this.y });
-        if (this.trail.length > 3) {
+        if (this.trail.length > 6) {
             this.trail.shift();
         }
 
         this.x += this.speedX;
         this.y += this.speedY;
 
-        if (this.x < -20 || this.x > 520 || this.y < -20 || this.y > 500) {
+        const maxWidth = bounds?.width ?? 1920;
+        const maxHeight = bounds?.height ?? 1080;
+        if (this.x < -60 || this.x > maxWidth + 60 || this.y < -60 || this.y > maxHeight + 60) {
             this.active = false;
         }
     }
 
-    draw(ctx, colors) {
-        ctx.fillStyle = colors.dark;
-        this.trail.forEach((pos, index) => {
-            ctx.globalAlpha = ((index + 1) / this.trail.length) * 0.5;
-            ctx.fillRect(pos.x - this.size / 2, pos.y - this.size / 2, this.size, this.size);
-        });
-        ctx.globalAlpha = 1;
+    drawSprite(ctx, colors, assets) {
+        const spriteAsset = this.isEnemy ? assets?.enemyBullet : assets?.playerBullet;
+        if (!spriteAsset?.image) {
+            return false;
+        }
 
-        ctx.fillStyle = this.isEnemy ? colors.light : colors.darkest;
-        ctx.fillRect(this.x - this.size / 2, this.y - this.size / 2, this.size, this.size);
+        const angle = Math.atan2(this.speedY, this.speedX || (this.isEnemy ? -1 : 1));
+        const drawWidth = Math.max(this.isEnemy ? 34 : 38, this.size * (this.isEnemy ? 5.4 : 5.8));
+        const drawHeight = Math.max(10, this.size * (this.isEnemy ? 1.9 : 1.7));
 
-        ctx.fillStyle = this.isEnemy ? colors.lightest : colors.dark;
-        ctx.fillRect(this.x - this.size / 4, this.y - this.size / 4, this.size / 2, this.size / 2);
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(angle);
+        ctx.globalCompositeOperation = 'screen';
+        ctx.shadowBlur = this.isEnemy ? 20 : 22;
+        ctx.shadowColor = this.isEnemy ? colors.enemyShotGlow : colors.playerGlow;
+        const sprite = getScaledSprite(spriteAsset, drawWidth, drawHeight);
+        ctx.drawImage(sprite, -sprite.width * 0.56, -sprite.height * 0.5);
+        ctx.restore();
+        return true;
+    }
+
+    draw(ctx, colors, assets = null) {
+        if (this.drawSprite(ctx, colors, assets)) {
+            return;
+        }
+
+        ctx.save();
+
+        const tailLength = this.isEnemy ? 18 : 28;
+        const tailX = this.x - this.speedX * 0.9;
+        const tailY = this.y - this.speedY * 0.9;
+        const gradient = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
+        const primary = this.isEnemy ? colors.enemyShotCore : colors.playerCore;
+        const secondary = this.isEnemy ? colors.enemyShotGlow : colors.playerGlow;
+
+        gradient.addColorStop(0, primary);
+        gradient.addColorStop(1, 'rgba(255,255,255,0)');
+
+        ctx.strokeStyle = gradient;
+        ctx.lineWidth = this.size;
+        ctx.lineCap = 'round';
+        ctx.shadowBlur = this.isEnemy ? 18 : 22;
+        ctx.shadowColor = secondary;
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(
+            this.x - Math.sign(this.speedX || 1) * tailLength,
+            this.y - this.speedY * 1.2
+        );
+        ctx.stroke();
+
+        ctx.fillStyle = primary;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = secondary;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
     }
 
     getBounds() {
         return {
-            x: this.x - this.size / 2,
-            y: this.y - this.size / 2,
+            x: this.x - this.size * 0.5,
+            y: this.y - this.size * 0.5,
             width: this.size,
             height: this.size
         };
     }
 }
 
-export class ChargeBullet extends Bullet {
-    constructor(x, y, chargeLevel) {
-        const size = 6 + chargeLevel * 2;
-        const speed = 8;
-        const damage = 1 + chargeLevel;
-        super(x, y, speed, 0, false, damage, size);
-        this.chargeLevel = chargeLevel;
-        this.pulsePhase = 0;
-    }
-
-    update() {
-        super.update();
-        this.pulsePhase += 0.2;
-    }
-
-    draw(ctx, colors) {
-        const pulse = Math.sin(this.pulsePhase) * 2;
-        const drawSize = this.size + pulse;
-
-        ctx.fillStyle = colors.dark;
-        ctx.fillRect(
-            this.x - drawSize / 2 - 2,
-            this.y - drawSize / 2 - 2,
-            drawSize + 4,
-            drawSize + 4
-        );
-
-        ctx.fillStyle = colors.darkest;
-        ctx.fillRect(this.x - drawSize / 2, this.y - drawSize / 2, drawSize, drawSize);
-
-        ctx.fillStyle = colors.light;
-        ctx.fillRect(this.x - drawSize / 4, this.y - drawSize / 4, drawSize / 2, drawSize / 2);
-    }
-}
-
 export class BulletManager {
     constructor() {
         this.bullets = [];
+        this.bounds = {
+            width: 1920,
+            height: 1080
+        };
     }
 
     add(bullet) {
@@ -96,45 +119,42 @@ export class BulletManager {
         return bullet;
     }
 
-    createPlayerBullet(x, y) {
-        return this.add(new Bullet(x, y, 8, 0, false, 1, 4));
+    createPlayerBullet(configOrX, y) {
+        if (typeof configOrX === 'object') {
+            const config = configOrX;
+            return this.add(
+                new Bullet(
+                    config.x,
+                    config.y,
+                    config.speedX ?? 14,
+                    config.speedY ?? 0,
+                    false,
+                    config.damage ?? 1,
+                    config.size ?? 6
+                )
+            );
+        }
+
+        return this.add(new Bullet(configOrX, y, 14, 0, false, 1, 6));
     }
 
-    createChargeBullet(x, y, chargeLevel) {
-        return this.add(new ChargeBullet(x, y, chargeLevel));
-    }
-
-    createEnemyBullet(x, y, targetX, targetY, speed = 4) {
+    createEnemyBullet(x, y, targetX, targetY, speed = 5) {
         const dx = targetX - x;
         const dy = targetY - y;
         const distance = Math.hypot(dx, dy) || 1;
         const speedX = (dx / distance) * speed;
         const speedY = (dy / distance) * speed;
 
-        return this.add(new Bullet(x, y, speedX, speedY, true, 1, 5));
-    }
-
-    createSpreadBullets(x, y, count = 3, spread = 0.3) {
-        const bullets = [];
-
-        for (let i = 0; i < count; i++) {
-            const angleOffset = (i - (count - 1) / 2) * spread;
-            const speedX = Math.cos(angleOffset) * 8;
-            const speedY = Math.sin(angleOffset) * 8;
-
-            bullets.push(this.add(new Bullet(x, y, speedX, speedY, false, 1, 4)));
-        }
-
-        return bullets;
+        return this.add(new Bullet(x, y, speedX, speedY, true, 1, 7));
     }
 
     update() {
-        this.bullets.forEach((bullet) => bullet.update());
+        this.bullets.forEach((bullet) => bullet.update(this.bounds));
         this.bullets = this.bullets.filter((bullet) => bullet.active);
     }
 
-    draw(ctx, colors) {
-        this.bullets.forEach((bullet) => bullet.draw(ctx, colors));
+    draw(ctx, colors, assets = null) {
+        this.bullets.forEach((bullet) => bullet.draw(ctx, colors, assets));
     }
 
     getPlayerBullets() {
@@ -145,11 +165,14 @@ export class BulletManager {
         return this.bullets.filter((bullet) => bullet.isEnemy);
     }
 
-    clear() {
-        this.bullets = [];
+    setBounds(width, height) {
+        this.bounds = {
+            width,
+            height
+        };
     }
 
-    get count() {
-        return this.bullets.length;
+    clear() {
+        this.bullets = [];
     }
 }
